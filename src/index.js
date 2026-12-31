@@ -6,6 +6,7 @@ import { clearError, getFieldName, showError } from "./utils/helper.js";
  * @property {string} [errorClass] - Optional CSS class to apply to invalid inputs and error messages.
  * @property {string} [errorClassStyle] - Class to apply to style errors.
  * @property {Object} [errorStyle] - Inline CSS styles for error message elements.
+ * @property {function({input: HTMLElement, message: string}): void} [onError] - Optional callback invoked when a validation error occurs.
  */
 
 /**
@@ -25,6 +26,8 @@ function validateForm(formId, options = {}) {
   const errorClass = options.errorClass || "error-message";
   const errorClassStyle = options.errorClassStyle || "";
   const errorStyle = options.errorStyle || {};
+  const onError =
+    typeof options.onError === "function" ? options.onError : null;
   if (!form) return; // Exit if form not found
   form.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -32,29 +35,25 @@ function validateForm(formId, options = {}) {
     form.querySelectorAll(`.${errorClass}`).forEach((e) => e.remove());
     const inputs = form.querySelectorAll("input, select, textarea");
     let isValid = true;
+    const reportError = (input, message) => {
+      isValid = false;
+      showError(input, message, {
+        errorClass,
+        errorClassStyle,
+        errorStyle,
+      });
+      if (onError) {
+        onError({ input, message });
+      }
+    };
     inputs.forEach((input) => {
       clearError(input, errorClass);
       if (input.hasAttribute("required") && !input.value.trim()) {
-        isValid = false;
-        showError(input, `${getFieldName(input, form)} must be filled`, {
-          errorClass,
-          errorClassStyle,
-          errorStyle,
-        });
+        reportError(input, `${getFieldName(input, form)} must be filled`);
       } else if (input.type === "email" && !validateEmail(input.value)) {
-        isValid = false;
-        showError(input, `Invalid email format`, {
-          errorClass,
-          errorClassStyle,
-          errorStyle,
-        });
+        reportError(input, `Invalid email format`);
       } else if (input.type === "tel" && !validatePhoneNumber(input.value)) {
-        isValid = false;
-        showError(input, `Invalid phone number`, {
-          errorClass,
-          errorClassStyle,
-          errorStyle,
-        });
+        reportError(input, `Invalid phone number`);
       }
     });
 
